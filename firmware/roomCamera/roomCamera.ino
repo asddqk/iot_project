@@ -4,8 +4,8 @@
 #include <WiFi.h>
 #include "esp_http_server.h"
 
-const char* ssid = "12345678";
-const char* password = "12345678";
+const char* ssid = "YOUR_WIFI_SSID";
+const char* password = "YOUR_WIFI_PASSWORD";
 
 // (пины те же, как у тебя уже есть)
 #define PWDN_GPIO_NUM     32

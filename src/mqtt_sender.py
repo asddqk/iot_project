@@ -1,17 +1,15 @@
 import paho.mqtt.client as mqtt
 import time
 
-MQTT_HOST = "m4.wqtt.ru"
-MQTT_PORT = 15940
-MQTT_USER = "u_W69DQW"
-MQTT_PASS = "qqLgilhK"
+from config import MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASS
 
 STATE_TOPIC = "home/socket/state"
 
 def send_command(topic, command="ON"):
     try:
         client = mqtt.Client()
-        client.username_pw_set(MQTT_USER, MQTT_PASS)
+        if MQTT_USER:
+            client.username_pw_set(MQTT_USER, MQTT_PASS)
 
         client.connect(MQTT_HOST, MQTT_PORT, keepalive=10)
         client.loop_start()

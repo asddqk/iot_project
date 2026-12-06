@@ -1,8 +1,8 @@
 from ultralytics import YOLO
 import cv2
+from config import MODEL_PATH
 
-#свою модель туда надо
-model = YOLO("final_model.pt")  
+model = YOLO(MODEL_PATH)  
 
 DEVICE_TOPICS = {
     "lamp":     "home/socket/command"

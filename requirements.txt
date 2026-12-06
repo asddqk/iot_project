@@ -1,0 +1,6 @@
+opencv-python
+numpy
+requests
+ultralytics
+paho-mqtt
+python-dotenv

@@ -3,8 +3,8 @@
 #include "esp_http_server.h"
 
 // ================= WIFI =================
-const char* ssid = "12345678";
-const char* password = "12345678";
+const char* ssid = "YOUR_WIFI_SSID";
+const char* password = "YOUR_WIFI_PASSWORD";
 
 // ================= CAMERA PINS (AI THINKER) =================
 #define PWDN_GPIO_NUM     32

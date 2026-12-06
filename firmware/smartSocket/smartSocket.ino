@@ -2,14 +2,14 @@
 #include <PubSubClient.h>
 
 // WiFi
-const char* ssid     = "Xiaomi_DBFF";
-//const char* password = "1234qwer";
+const char* ssid     = "YOUR_WIFI_SSID";
+const char* password = "YOUR_WIFI_PASSWORD";
 
-// MQTT — wqtt.ru
-const char* mqtt_server   = "m4.wqtt.ru";
-const int   mqtt_port     = 15940;        // твой порт с wqtt.ru
-const char* mqtt_user     = "u_W69DQW";   // твой логин
-const char* mqtt_pass     = "qqLgilhK";     // твой пароль
+// MQTT-брокер
+const char* mqtt_server   = "YOUR_MQTT_HOST";
+const int   mqtt_port     = 1883;         // порт брокера
+const char* mqtt_user     = "YOUR_MQTT_USER";
+const char* mqtt_pass     = "YOUR_MQTT_PASSWORD";
 const char* mqtt_client   = "esp8266_socket";
 
 // Топики
@@ -28,7 +28,7 @@ void setup_wifi() {
   Serial.println();
   Serial.print("Подключение к WiFi: ");
   Serial.println(ssid);
-  WiFi.begin(ssid);
+  WiFi.begin(ssid, password);
   int attempts = 0;
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);

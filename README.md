@@ -1,174 +1,121 @@
-# IoT System for Hands-Free Smart Home Control
+# Носимый ИИ-ассистент для общения взглядом
 
-## Overview
+Очки с двумя камерами ESP32-CAM, которые позволяют человеку с тяжёлыми двигательными нарушениями (после инсульта, при БАС, ДЦП, травмах спинного мозга) управлять бытовыми приборами и общаться с помощью глаз. Выпускная квалификационная работа (УГНТУ, 09.03.01, профиль «Технологии ИИ», выпуск 2027).
 
-This project implements a hands-free smart home control system using computer vision, IoT technologies, and embedded devices.
+**Статус:** работает первая версия прототипа (детекция двойного моргания → снимок второй камерой → дообученная YOLOv8 находит прибор → команда умной розетке по MQTT). Отслеживание зрачка, экран фраз, языковая модель и синтез речи в разработке до июня 2027, см. [план](#план-развития).
 
-The system detects user hand gestures through a camera, classifies them using a computer vision model, and sends commands to smart home devices through MQTT. Device states are managed and visualized in Home Assistant.
+![Архитектура](docs/architecture.png)
 
-## Technologies
+## Задача
 
-### Computer Vision
+Человек, который потерял речь и движения, но сохранил движения глаз, не может сообщить о боли, жажде или опасности. Коммерческие системы общения взглядом (Tobii Dynavox) стоят от 10 тыс. евро и стационарны. Цель проекта: недорогой (около 5 тыс. руб. за компоненты) носимый ассистент, где все модели работают локально, без облачных сервисов.
 
-* Python
-* OpenCV
-* MediaPipe
-* NumPy
-
-### IoT & Embedded
-
-* ESP32-CAM
-* ESP32
-* MQTT
-* Wi-Fi
-
-### Smart Home
-
-* Home Assistant
-* Mosquitto MQTT Broker
-
-### Development Tools
-
-* Arduino IDE
-* VS Code
-* Postman
-
-## System Architecture
+## Как работает прототип (v1, этот репозиторий)
 
 ```text
-Camera
-   │
-   ▼
-Computer Vision Model
-   │
-   ▼
-Gesture Recognition
-   │
-   ▼
-MQTT Broker
-   │
-   ▼
-ESP32 Device
-   │
-   ▼
-Smart Home Appliance
+Камера глаза (ESP32-CAM, MJPEG /stream)
+        │  яркость ROI глаза по кадрам
+        ▼
+Детектор моргания (OpenCV)  ── двойное моргание за 2 с ──►  снимок камеры сцены (/capture)
+                                                                   │
+                                                                   ▼
+                                                    YOLOv8, дообученная на «lamp»
+                                                                   │  прибор найден
+                                                                   ▼
+                                                 MQTT publish  home/socket/command = ON
+                                                                   │
+                                                                   ▼
+                                                 Умная розетка ESP-01S (ESP8266) + реле
 ```
 
-## Features
+1. **Детекция моргания.** Кадр камеры глаза переводится в оттенки серого, в центральной области (ROI) считается средняя яркость. Её сглаженная производная по кадрам выше порога означает закрытый глаз; два моргания в окне 2 с считаются командой. Есть защита от дребезга (cooldown 0,4 с, минимум 2 кадра закрытия).
+2. **Распознавание прибора.** По двойному морганию берётся снимок второй камеры, которая смотрит туда же, куда пользователь. YOLOv8 ищет прибор (порог уверенности 0,35) и выбирает самый уверенный бокс из известных классов.
+3. **Управление.** Найденному прибору соответствует MQTT-топик; команда уходит через брокер на розетку с реле, розетка публикует своё состояние обратно.
 
-### Gesture Recognition
+## Модель распознавания приборов
 
-Supported commands:
+| Параметр | Значение |
+|---|---|
+| Архитектура | YOLOv8 (Ultralytics 8.4), веса [`models/final_model.pt`](models/final_model.pt), 6 МБ |
+| Обучение, этап 1 | дообучение на открытом датасете HomeObjects-3K |
+| Обучение, этап 2 | дообучение на собственном наборе фотографий ламп, снятых и размеченных вручную в реальной комнате с разных ракурсов и при разном освещении |
+| Гиперпараметры этапа 2 | 30 эпох, imgsz 512, batch 4, Google Colab |
+| Классы | `lamp` |
 
-* Turn light ON
-* Turn light OFF
-* Toggle device state
-* Additional custom gestures
+Метрики на валидации (из чекпойнта, этап 2):
 
-### IoT Communication
+| Precision | Recall | mAP@50 | mAP@50-95 |
+|---|---|---|---|
+| 0.697 | 0.833 | 0.772 | 0.664 |
 
-* MQTT publish/subscribe messaging
-* Real-time command delivery
-* Device state synchronization
+## Аппаратная часть
 
-### Smart Home Integration
+![3D-модель очков](docs/glasses_3d.png)
 
-* Home Assistant dashboard
-* Real-time device monitoring
-* Remote control capabilities
-* Device status visualization
+| Компонент | Роль |
+|---|---|
+| 2 × ESP32-CAM (OV2640) | камера глаза (поток MJPEG) и камера сцены (снимки); Wi-Fi встроен |
+| OV2640 без ИК-фильтра + ИК-светодиод 850 нм | подсветка глаза, чтобы зрачок был виден при любом освещении (v2) |
+| ESP-01S (ESP8266) + реле | умная розетка, MQTT-клиент |
+| TP4056 + MT3608, Li-ion аккумулятор | питание очков |
+| Корпус и оправа | смоделированы и напечатаны на 3D-принтере |
 
-## Hardware Components
+Полная стоимость компонентов очков и одной розетки около 5 тыс. руб.
 
-* ESP32-CAM
-* ESP32 Development Board
-* LED Module (for demonstration)
-* Wi-Fi Network
-
-## Software Components
-
-### Computer Vision Module
-
-Responsible for:
-
-* Video capture
-* Hand detection
-* Landmark extraction
-* Gesture classification
-* Command generation
-
-### MQTT Communication Layer
-
-Responsible for:
-
-* Publishing commands
-* Receiving device states
-* Message routing
-
-### Embedded Controller
-
-Responsible for:
-
-* Receiving MQTT messages
-* Processing commands
-* Controlling connected devices
-
-## Project Structure
+## Структура репозитория
 
 ```text
-iot-smart-home-control/
-│
-├── cv/
-│   ├── camera.py
-│   ├── config.py
-│   ├── main.py
-│   ├── roomCamera.py
-│   └── eyeStream.py
-│
-├── esp32/
-│   ├── eyeStream.ino
-│   ├── roomCamera.ino
-│   └── esp8266.ino
-│
-└── README.md
+iot_project/
+├── src/                     # Python, запускается на ноутбуке
+│   ├── main.py              # цикл: поток камеры глаза → детекция моргания
+│   ├── camera.py            # снимок с камеры сцены
+│   ├── detector.py          # YOLOv8: прибор на снимке → MQTT-топик
+│   ├── mqtt_sender.py       # отправка команды и состояния по MQTT
+│   └── config.py            # IP камер, параметры брокера (из переменных окружения)
+├── firmware/                # скетчи Arduino IDE
+│   ├── eyeStream/           # ESP32-CAM глаза: /stream и /capture
+│   ├── roomCamera/          # ESP32-CAM сцены: /capture
+│   └── smartSocket/         # ESP-01S: подписка на MQTT, реле
+├── models/final_model.pt    # дообученная YOLOv8
+├── docs/                    # схема, 3D-модель, макет интерфейса, презентация
+├── requirements.txt
+└── .env.example
 ```
 
-## Workflow
+## Запуск
 
-1. Camera captures video stream.
-2. Hand landmarks are detected using MediaPipe.
-3. Gesture is classified.
-4. Command is sent via MQTT.
-5. ESP32 receives the command.
-6. Smart device state is updated.
-7. Home Assistant displays the current status.
+1. Прошить скетчи из `firmware/` через Arduino IDE (плата AI Thinker ESP32-CAM для камер, Generic ESP8266 для розетки), указав в них свои Wi-Fi и MQTT-данные.
+2. Установить зависимости: `pip install -r requirements.txt`.
+3. Скопировать `.env.example` в `.env` и указать IP камер и параметры MQTT-брокера.
+4. Запустить: `python src/main.py`. Откроется окно с потоком камеры глаза; двойное моргание включает распознанный прибор, `Q` завершает работу.
 
-## Results
+## План развития
 
-The system successfully demonstrates:
+В целевой версии ВКР очки определяют точку взгляда на экране и в комнате, а человек «говорит» взглядом.
 
-* Real-time gesture recognition
-* Wireless IoT communication
-* Smart home automation
-* Integration between Computer Vision and Embedded Systems
+![Экран пользователя](docs/ui_tiles.png)
 
-## Skills Demonstrated
+- **Модуль взгляда (OpenCV):** поиск зрачка в ИК-кадре, калибровка по 9 точкам (полином 2-й степени, МНК), привязка к экрану через метки ArUco и гомографию, сглаживание координат. Детекция моргания по пропаданию зрачка вместо яркости.
+- **Режим плиток:** шесть крупных плиток (нужды, позвать, самочувствие, да/нет, режим комнаты, SOS); выбор двойным морганием, озвучивание и отправка сиделке.
+- **Режим комнаты:** YOLOv8 находит приборы в кадре камеры сцены, система определяет, в рамку какого прибора попадает взгляд.
+- **Языковая модель (локально через Ollama):** ранжирует фразы банка по контексту (время суток, последние выборы, состояние приборов), собирает вежливое предложение из коротких выборов, раз в день пишет сводку самочувствия.
+- **Синтез речи:** Silero TTS, работает офлайн.
+- **Сервер и интерфейсы:** FastAPI + WebSocket, PostgreSQL (фразы, журнал самочувствия), PWA для сиделки, SOS в Telegram, предупреждения при росте жалоб.
 
-* Computer Vision
-* Machine Learning Fundamentals
-* OpenCV
-* MediaPipe
-* MQTT Protocol
-* IoT Development
-* ESP32 Programming
-* Home Assistant Integration
-* Embedded Systems
-* Python Development
+| Период | Этап |
+|---|---|
+| дек 2026 – янв 2027 | сборка очков, модуль взгляда |
+| фев 2027 | экран фраз, сервер, журнал, синтез речи |
+| мар 2027 | режим комнаты, приложение сиделки, SOS |
+| апр 2027 | подсказки языковой модели, сводки и предупреждения |
+| май – июн 2027 | испытания на 5–10 добровольцах |
 
-## Future Improvements
+Целевые показатели эксперимента: точность выбора плитки не менее 90 %, задержка от жеста до озвучивания не более 1 с, экономия морганий за счёт языковой модели не менее 30 % по сравнению с сортировкой фраз по частоте, нужная фраза в топ-3 подсказок не менее 70 %, SUS не менее 70.
 
-* Deep learning-based gesture recognition
-* Multiple device control
-* User authentication
-* Voice and gesture hybrid control
-* Cloud connectivity
+## Стек
+
+Python, OpenCV, NumPy, Ultralytics YOLOv8, PyTorch, paho-mqtt, requests · ESP32-CAM, ESP8266, Arduino (C++), MQTT · 3D-моделирование и печать · в плане: FastAPI, PostgreSQL, Ollama, Silero TTS
+
+## Автор
+
+Бикташова Диана, УГНТУ, 4 курс.
